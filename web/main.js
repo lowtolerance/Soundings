@@ -1,3 +1,4 @@
+import {bindControl} from './controls.js'
 // TAF running inside the page: the same app function, a TerminalSession and a
 // cell transport that paints to a canvas. No server.
 import {EventEmitter} from 'node:events'
@@ -117,18 +118,8 @@ canvas.addEventListener('pointerup',lift)
 canvas.addEventListener('pointercancel',()=>{ if (held && frame?.pointerDrag) point('cancel',{col:held.col,row:held.row}); held = undefined })
 
 // The console below the screen sends ordinary TAF keys.
-for (const button of document.querySelectorAll('[data-key],[data-ch]')) {
-  const {key,ch:char} = button.dataset, press = ()=>send(char ? {name:'char',ch:char} : {name:key})
-  let timer
-  const stop = ()=>{ clearInterval(timer); timer = undefined; button.classList.remove('down') }
-  button.addEventListener('pointerdown',e=>{
-    e.preventDefault(); press(); button.classList.add('down')
-    clearInterval(timer)
-    if (key) timer = setInterval(press,230)
-  })
-  for (const type of ['pointerup','pointercancel','pointerleave']) button.addEventListener(type,stop)
-  button.addEventListener('click',e=>{ if (e.detail===0) press() })
-}
+const controls = Array.from(document.querySelectorAll('[data-key],[data-ch]'),button=>bindControl(button,send))
+window.addEventListener('blur',()=>controls.forEach(stop=>stop()))
 
 const adapter = {
   load(key) { try { return localStorage.getItem('soundings:'+key) ?? undefined } catch { return undefined } },
@@ -144,6 +135,8 @@ const session = new TerminalSession(wire,{mouse:true,onSemantics(items) {
   const sea = items.some(i=>i.role==='surface' && i.label!=='' && i.focused), es = items.some(i=>i.language==='es')
   const words = es ? ['Ping','Elegir','Foco','Boya'] : ['Ping','Select','Lamp','Buoy']
   if ($('ping').textContent!==words[sea ? 0 : 1]) $('ping').textContent = words[sea ? 0 : 1]
+  const logging = items.some(i=>i.id==='resume')
+  $('log').textContent = logging ? (es ? 'Continuar' : 'Resume') : (es ? 'Bitácora / pausa' : 'Log / pause')
   $('lamp').textContent = words[2]; $('buoy').textContent = words[3]
   if ($('reading').textContent!==text) $('reading').textContent = text
   if (announcement) $('live').textContent = announcement

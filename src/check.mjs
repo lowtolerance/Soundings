@@ -263,3 +263,80 @@ test('plain Telnet skips probes, accepts a budget and stays keyboard-only',{time
     await host.close()
   }
 })
+
+for (const profile of ['ansi','modern','web']) test('pause replaces the controls with a quiet dive log on '+profile,async()=>{
+  const read = async(extra=[],locale='en')=>{
+    let state
+    const shot = await captureApp(app,{cols:36,rows:14,profile,reducedMotion:true,
+      services:{locale,probe(a){state=a},away(){
+        const g = state.g
+        if (!g.sample) {
+          g.sample = true
+          g.tapes = ['1a']
+          g.contacts = [1,2,3,4].map(dist=>({kind:'jelly',dir:0,dist}))
+        }
+        return false
+      }},
+      steps:[...dive,{key:'p'},...extra]})
+    return {state,text:shot.text}
+  }
+  const paused = await read()
+  assert.match(paused.text,/Contacts +1\/3/)
+  assert.match(paused.text,/jellyfish right 3/)
+  assert.doesNotMatch(paused.text,/jellyfish right 4|First day/)
+  const second = await read([{key:'b'},{key:'f'},{key:'right'},...wait(8)])
+  assert.match(second.text,/jellyfish right 4/)
+  assert.equal(second.state.g.time,paused.state.g.time)
+  assert.equal(second.state.g.buoys,2)
+  assert.equal(second.state.g.lamp,false)
+  assert.equal(second.state.g.pings,0)
+  const tape = await read([{key:'left'}],'es')
+  assert.match(tape.text,/Cinta 1 de Merrow/)
+  assert.match(tape.text,/Primer día/)
+  assert.match(tape.text,/Continuar/)
+  assert.doesNotMatch(tape.text,/Segundo día/)
+  const resumed = await read([{key:'escape'},...wait(4)])
+  assert.ok(resumed.state.g.time>paused.state.g.time)
+  assert.equal(resumed.state.paused,false)
+  assert.match(resumed.text,/The Shelf/)
+})
+
+test('plain turn mode can review and resume without spending a turn',async()=>{
+  let state
+  const shot = await captureApp(app,{profile:'modern',plain:true,services:{probe(a){state=a}},
+    steps:[{key:'enter'},{key:'p'},{key:'b'},{key:'f'},{key:'p'}]})
+  assert.equal(state.g.time,0)
+  assert.equal(state.g.buoys,2)
+  assert.equal(state.g.lamp,false)
+  assert.equal(state.paused,false)
+  assert.match(shot.text,/Open water/)
+})
+
+test('a hidden dive cannot move, spend oxygen, ping or use buoys while undersized',async()=>{
+  let state
+  await captureApp(app,{profile:'ansi',cols:30,rows:10,services:{probe(a){
+    state=a
+    a.g=createGame({seed:1911})
+    a.screen='dive'
+  }},steps:[{key:'space'},{key:'b'},{key:'f'},...wait(10)]})
+  assert.equal(state.g.time,0)
+  assert.equal(state.g.pings,0)
+  assert.equal(state.g.buoys,2)
+  assert.equal(state.g.lamp,false)
+})
+
+test('one touch means one action, even when the browser reports a zero-detail click',async t=>{
+  const {bindControl} = await import('../web/controls.js')
+  t.mock.timers.enable({apis:['setInterval']})
+  const presses=[]
+  for(const dataset of [{ch:'p'},{key:'right'}]) {
+    const button=Object.assign(new EventTarget(),{dataset,classList:{add(){},remove(){}}})
+    const fire=type=>button.dispatchEvent(Object.assign(new Event(type),{button:0,detail:0}))
+    bindControl(button,key=>presses.push(key.ch ?? key.name))
+    fire('pointerdown');fire('pointerup');fire('click')
+    fire('pointerdown');t.mock.timers.tick(480);fire('pointerup');fire('click')
+    fire('pointerdown');fire('pointercancel');t.mock.timers.tick(480)
+    fire('click')
+  }
+  assert.deepEqual(presses,['p','p','p','right','right','right','right'])
+})

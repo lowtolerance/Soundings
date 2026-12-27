@@ -3,7 +3,6 @@
 <title>Soundings</title>
 <meta name="claude:search" content="Soundings is a sonar stealth game drawn entirely in text-mode blocks on the TAF framework. You steer a small salvage boat through a pitch-black sea trench, send pings to light up the rock, collect tapes and avoid creatures that hunt by sound. Playable with keys, mouse or touch, in English or Spanish. Also: submarine game, roguelite, textmode, ANSI, BBS door.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#020306;--steel:#0c171d;--edge:#1f3a44;--ink:#cfe3e6;--lamp:#ffc85a}
 *{box-sizing:border-box;min-width:0}
@@ -22,6 +21,7 @@ button svg{width:22px;height:22px;display:block;margin:auto;fill:currentColor}
 button.down{background:#21444f}
 button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #ping{grid-column:1/-1;min-height:72px;font-size:19px;background:#0f4a55;border-color:#2b93a6;color:#d5fbff}
+#log{grid-column:1/-1}
 #ping.down{background:#2b93a6;color:#02161a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:pre-wrap}
 </style></head><body>
@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
     <button data-key="right" aria-label="Right" style="grid-area:2/3"><svg viewBox="0 0 24 24"><path d="M19 12L6 3v18z"/></svg></button>
     <button data-key="down" aria-label="Down" style="grid-area:3/2"><svg viewBox="0 0 24 24"><path d="M12 19L3 6h18z"/></svg></button>
   </div>
-  <div id="acts"><button id="ping" data-ch=" ">Ping</button><button id="lamp" data-ch="f">Lamp</button><button id="buoy" data-ch="b">Buoy</button></div>
+  <div id="acts"><button id="ping" data-ch=" ">Ping</button><button id="lamp" data-ch="f">Lamp</button><button id="buoy" data-ch="b">Buoy</button><button id="log" data-ch="p">Log / pause</button></div>
 </div>
 <div id="reading" class="sr"></div><div id="live" class="sr" aria-live="polite"></div>
 <script>/*BUNDLE*/</script>

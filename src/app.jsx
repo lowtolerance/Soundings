@@ -92,6 +92,33 @@ function Side({g}) {
   </Column>
 }
 
+// Only contacts the last ping has revealed, and tapes found on this dive.
+// Keep the same pages on resize. Each contact gets two rows even at 36x14.
+function DiveLog({g,app,act,cols,rows}) {
+  const {text} = usePhrases()
+  const sonar = Math.max(1,Math.ceil(g.contacts.length/3))
+  const page = app.logPage, total = sonar+g.tapes.length
+  const tape = g.tapes[page-sonar], entries = g.contacts.slice(page*3,page*3+3)
+  const title = tape ? text('tapeshort',{n:(Number(tape[0])-1)*2+(tape[1]==='a' ? 1 : 2)}) : text('contacts')
+  return <Column h={rows} w={cols} align="center" justify="center">
+    <Status h={1} fg={11} align="center">{text('paused')}</Status>
+    <Text h={1} fg={15} align="center">{text('feed',{depth:depths[g.level-1]+Math.round(g.y),hull:g.hull,pings:g.pings})}</Text>
+    <Panel h={10} w={Math.min(68,cols)} title={title+'  '+(page+1)+'/'+total} fg={6} kind="single">
+      <Column>
+        {tape ? <Text wrap="word" h={8} fg={11}>{text('log.'+tape)}</Text> :
+          entries.length ? entries.map((c,i)=><Text h={2} key={i} wrap="word" fg={14}>{contact(text,c)}</Text>) :
+          <Text h={4} fg={7} wrap="word">{text('nothing')+'   '+text('help.brief')}</Text>}
+      </Column>
+    </Panel>
+    <Row h={1} w={cols} justify="center" gap={1}>
+      {total>1 && <Button id="older" accessibleLabel={text('prev')} onActivate={()=>act.page(-1)}>{'<'}</Button>}
+      <Button id="resume" autoFocus onActivate={act.resume}>{text('resume')}</Button>
+      {total>1 && <Button id="newer" accessibleLabel={text('next')} onActivate={()=>act.page(1)}>{'>'}</Button>}
+    </Row>
+    <Text h={1} fg={6} align="center">{total>1 ? text('browse') : text('value',{n:g.value})}</Text>
+  </Column>
+}
+
 function Dive({g,ctx,app,act,modal}) {
   const locale = usePhrases(), {text} = locale, {cols,rows} = ctx
   const still = app.still || app.turns
@@ -144,7 +171,7 @@ export default function soundings(ui,{seed}={}) {
   const pointer = !plain && (caps?.pointer ?? true)
   const roll = services.random ?? Math.random
   const app = {
-    screen:'title', g:null, turns:plain, drag:pointer && (caps?.drag ?? true), paused:false, still:false, classic:false, locale:null,
+    screen:'title', g:null, turns:plain, drag:pointer && (caps?.drag ?? true), paused:false, logPage:null, still:false, classic:false, locale:null,
     last:null, since:0, phase:'', record:false, sound:true, random:false,
     save:{best:0,dives:0,tapes:[],...(store?.read().data ?? {})},
   }
@@ -245,7 +272,14 @@ export default function soundings(ui,{seed}={}) {
   /** In still water a key buys a fixed slice of time. */
   const spend = ms=>{ if (app.turns) advance(ms) }
 
+  const pageCount = ()=>Math.max(1,Math.ceil(app.g.contacts.length/3))+app.g.tapes.length
   const act = {
+    review() { app.logPage = 0; app.paused = true },
+    resume() { app.logPage = null; app.paused = false; app.last = null },
+    page(delta) {
+      const count = pageCount()
+      app.logPage = (app.logPage+delta+count)%count
+    },
     ping() { app.g.ping(); spend(1500) },
     lamp() { app.g.toggleLamp(); spend(200) },
     buoy() { app.g.throwBuoy(app.g.face,.3); spend(900) },
@@ -273,7 +307,7 @@ export default function soundings(ui,{seed}={}) {
       const {key} = event, name = key.name==='char' ? key.ch.toLowerCase() : key.name, g = app.g
       if (!g || g.phase!=='dive') return
       const handled = ()=>event.preventDefault()
-      if (name==='p') { app.paused = !app.paused; return handled() }
+      if (name==='p' && !app.paused) { act.review(); return handled() }
       if (app.paused) return
       if (moves[name]) { g.push(...moves[name]); spend(500); return handled() }
       if (name===' ' || name==='enter') { act.ping(); return handled() }
@@ -294,14 +328,16 @@ export default function soundings(ui,{seed}={}) {
     const available = !plain && !!services.audio && (channels?.supported ?? true)
     app.still = motion.mode!=='full'
     const elapsed = app.last===null ? 0 : clock-app.last
-    if (app.turns || app.screen!=='dive' || app.paused || elapsed>=STEP_MS) {
+    // Do not spend oxygen or send a command while the play area is hidden.
+    app.small = cols<36 || rows<14
+    if (app.small) { app.last = null; return <Text wrap="word">{app.text('small',{cols:36,rows:14})}</Text> }
+    if (app.last===null || app.turns || app.screen!=='dive' || app.paused || elapsed>=STEP_MS) {
       const run = Math.min(1000,Math.floor(elapsed/STEP_MS)*STEP_MS)
       app.last = app.last===null ? clock : app.last+Math.floor(elapsed/STEP_MS)*STEP_MS
       if (!app.turns) advance(run)
     }
     settle()
     const {text} = app, g = app.g
-    if (cols<36 || rows<14) return <Text wrap="word">{text('small',{cols:36,rows:14})}</Text>
     const items = [
       {id:'daily',label:text('menu.daily'),act:()=>start(false)},
       {id:'random',label:text('menu.random'),act:()=>start(true)},
@@ -318,7 +354,8 @@ export default function soundings(ui,{seed}={}) {
     return <AudioProvider value={services.audio}><LocaleProvider value={app.locale}>
       <Column w={cols} h={rows} language={app.locale.locale}>
         {app.screen!=='dive' && <Title {...timing} classic={app.classic} save={app.save} port={port} items={items} />}
-        {app.screen==='dive' && <Dive g={g} ctx={ctx} app={app} act={act} modal={modal} />}
+        {app.logPage!==null && <DiveLog g={g} app={app} act={act} cols={cols} rows={rows} />}
+        {app.screen==='dive' && app.logPage===null && <Dive g={g} ctx={ctx} app={app} act={act} modal={modal} />}
       </Column>
       {app.screen==='help' && <Help cols={cols} rows={rows} turns={app.turns} pointer={pointer} drag={app.drag} done={()=>{ app.screen = 'title' }} />}
       {app.screen==='dive' && g.phase==='tape' && <Tape key={g.tape} log={g.tape} {...timing} done={go(g.resume)} />}
@@ -336,6 +373,16 @@ export default function soundings(ui,{seed}={}) {
     pointer, theme, tickMs:80, motion:{fps:12,...(services.still && {mode:'reduced'})},
     async onKey(event,ctx) {
       const {key} = event, name = key.name==='char' ? key.ch.toLowerCase() : key.name
+      if (app.small) {
+        if (!services.page && (name==='q' || name==='escape')) ctx.exit()
+        return
+      }
+      if (app.logPage!==null) {
+        if (name==='p' || name==='escape') act.resume()
+        else if (name==='left' || name==='up' || name==='pageup') act.page(-1)
+        else if (name==='right' || name==='down' || name==='pagedown') act.page(1)
+        return
+      }
       if (app.screen==='dive') return name==='escape' || name==='q' ? act.quit() : act.key(event)
       if (name==='l') setLocale(app.locale.locale==='es' ? 'en' : 'es')
       if ((name==='q' || name==='escape') && !services.page) ctx.exit()

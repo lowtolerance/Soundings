@@ -1,6 +1,6 @@
 # Soundings
 
-A sonar stealth game for the TAF 1.6 development line (SDK commit `46b427f`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
+A sonar stealth game for the TAF 1.6 development line (SDK commit `19802a0`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
 
 ```sh
 npm ci
@@ -23,8 +23,14 @@ npm test
 | Click or tap | Set a slow, quiet course |
 | Space | Ping |
 | F, B | Lamp, noisy buoy. Drag from the boat to aim a buoy |
-| X, P, Esc | Stop, pause, menu |
+| X, P, Esc | Stop, pause and review the dive log, menu |
 | . | Wait, in Still water |
+
+Press **P** or tap **Log / pause** to review the contacts your sonar has
+already picked up and reread tapes collected on this dive. Left and right
+turn the pages. **P**, Esc or **Resume** returns to the water. Time, air
+and steering pause while you read, even on a 36×14 display. If the terminal
+shrinks below 36×14, resize to continue.
 
 Two tapes per stratum, five strata. Ride a bell up to bank the score or take a refit and go on. When something hunts you, go still.
 
@@ -65,3 +71,7 @@ on startup. Telnet’s `--reduced-motion` gives the same steady lights and
 markers while the dive and sonar continue in real time. The sound control requires
 an available service. Use `npm run web` after building to refresh the static page.
 The SDK pin is a Git revision because the SDK package version still says 1.5.0-dev.1.
+
+The SDK runs the game at the pinned 1.6 revision. The package commands
+retain the 1.4.0 compatibility target because this SDK's package validator
+accepts only 1.3.0 and 1.4.0. Use `npm test` to exercise the current runtime.
