@@ -153,3 +153,31 @@ test('W10.9 silent keyboard-only dive keeps plain mode and omits unavailable sou
   await captureApp(app,{profile:'modern',plain:true,services,steps:[{key:'enter'}]})
   assert.equal(state.turns,true)
 })
+
+test('W10.9 Telnet preserves Enter during negotiation and keeps CTerm keyboard-only', {timeout:15000}, async()=>{
+  const host=await serve({detect:true,port:0,file:':memory:'})
+  const socket=createConnection(host.port,'127.0.0.1')
+  const timer=setTimeout(()=>socket.destroy(),10000)
+  try {
+    const da='\x1b[=67;84;101;114;109;1;331c'
+    let wire='',queries=0
+    socket.write(Buffer.from([255,250,31,0,80,0,25,255,240,255,250,24,0,...Buffer.from('SyncTERM'),255,240]))
+    for await(const chunk of socket) {
+      wire+=chunk.toString('latin1')
+      if(wire.split('\x1b[c').length-1>queries){
+        queries++
+        socket.write(queries===1?'\r'+da:da)
+      }
+      if(wire.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').includes('Space sends'))break
+      if(wire.length>65536)assert.fail('Expected a dive after early Enter')
+    }
+    assert.equal(queries,2)
+    assert.match(wire,/\x1b\[<0c/)
+    assert.match(wire.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,''),/Space sends/)
+    assert.doesNotMatch(wire,/\x1b\[\?100[026]h|\x1b\[>11u|\x1b\]52;|SyncTERM:|38;2;/)
+  } finally {
+    clearTimeout(timer)
+    socket.destroy()
+    await host.close()
+  }
+})
