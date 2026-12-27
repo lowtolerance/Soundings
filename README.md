@@ -1,6 +1,6 @@
 # Soundings
 
-A sonar stealth game for the TAF 1.6 development line (SDK commit `c4e792e`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
+A sonar stealth game for the TAF 1.6 development line (SDK commit `46b427f`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
 
 ```sh
 npm ci
@@ -9,6 +9,8 @@ npm run build
 npm start          # this terminal (add -- --audio for local speakers)
 npm start -- --plain   # a full turn-based game in plain text
 npm run serve      # telnet 127.0.0.1 2323, several boats in one trench
+npm run serve -- 2323 --plain    # keyboard-only text over Telnet
+npm run serve -- 2323 --reduced-motion --bytes-per-second=4800
 npm run web        # rebuild web/index.html, the game with no server
 npm test
 ```
@@ -39,6 +41,7 @@ Two tapes per stratum, five strata. Ride a bell up to bank the score or take a r
 | 1.4 semantics, plain sessions, locale | Playable as text, in English and Spanish |
 | 1.5 surfaces, masks, blend modes, palettes, brushes | The sea: rock, lamp, sound and dread are four composited surfaces |
 | 1.5 testing SDK | Captures on web, modern and ANSI, and a replayed dive |
+| 1.6 session capabilities | Input hints, reduced motion and per-caller Telnet output budgets |
 
 Not used: application intents, signed packages and fullscreen bitmaps. None of them had a job here.
 
@@ -54,6 +57,11 @@ Not used: application intents, signed packages and fullscreen bitmaps. None of t
 
 Run `npm start -- --detect` or `npm run serve -- 2323 --detect` to opt in.
 Default connections remain passive. Keyboard steering and buoy controls work
-without a pointer. Plain sessions keep turn mode. The sound control requires
+without a pointer. Help only suggests gestures the session supports. Plain sessions keep
+turn mode and skip client detection even with `--detect`. The optional
+`--bytes-per-second` setting gives TAF a positive byte budget per connection
+for adapting frame rate. The page reads the browser’s reduced motion setting
+on startup. Telnet’s `--reduced-motion` gives the same steady lights and
+markers while the dive and sonar continue in real time. The sound control requires
 an available service. Use `npm run web` after building to refresh the static page.
 The SDK pin is a Git revision because the SDK package version still says 1.5.0-dev.1.

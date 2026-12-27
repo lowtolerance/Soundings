@@ -94,7 +94,8 @@ function Side({g}) {
 
 function Dive({g,ctx,app,act,modal}) {
   const locale = usePhrases(), {text} = locale, {cols,rows} = ctx
-  const beat = g.beat ?? (app.still ? .5 : Math.max(0,Math.sin(g.time*7)))
+  const still = app.still || app.turns
+  const beat = still ? .5 : g.beat ?? Math.max(0,Math.sin(g.time*7))
   const fresh = g.message && (app.turns || g.time-g.message.at<7)
   const drag = ctx.drag?.target==='sea' ? ctx.drag : undefined
   const aim = drag && {x:drag.col-drag.startCol,y:(drag.row-drag.startRow)*2}
@@ -108,7 +109,7 @@ function Dive({g,ctx,app,act,modal}) {
       <Row grow={1}>
         <Container grow={1}>
           <Timeline spec={wipe} revision={g.revision}>
-            <Sea g={g} classic={app.classic} dim={modal} beat={beat} aim={aim}
+            <Sea g={g} classic={app.classic} dim={modal} still={still} beat={beat} aim={aim}
               describe={()=>describe(g,locale)} onPointer={act.pointer} onDrag={app.drag ? act.drag : undefined} onKey={act.key} />
           </Timeline>
         </Container>
@@ -140,10 +141,11 @@ export default function soundings(ui,{seed}={}) {
   const services = ui.services ?? {}, port = services.interop, store = services.data
   const caps = ui.capabilities
   const plain = !!caps?.plain || services.plain===true
+  const pointer = !plain && (caps?.pointer ?? true)
   const roll = services.random ?? Math.random
   const app = {
-    screen:'title', g:null, turns:plain, drag:caps?.drag ?? true, paused:false, still:false, classic:false, locale:null,
-    last:null, since:0, phase:'', record:false, feed:null, sound:true, random:false,
+    screen:'title', g:null, turns:plain, drag:pointer && (caps?.drag ?? true), paused:false, still:false, classic:false, locale:null,
+    last:null, since:0, phase:'', record:false, sound:true, random:false,
     save:{best:0,dives:0,tapes:[],...(store?.read().data ?? {})},
   }
   const setLocale = tag=>{
@@ -179,17 +181,17 @@ export default function soundings(ui,{seed}={}) {
   // The hub. A ping crosses to every boat in the same trench, wakes what is
   // near it over there, and lights a silhouette where it was sent.
   function listenIn(offer) {
-    view?.close()
+    view?.handle.close()
     view = undefined
-    app.feed = null
     if (offer) try {
-      view = port.openView(offer.view.token,'pip',()=>{
-        const lines = view?.read()?.lines
-        if (lines) { app.feed = {user:offer.user,line:lines[0]}; refresh() }
-      })
-      const lines = view?.read()?.lines
-      if (lines) app.feed = {user:offer.user,line:lines[0]}
-    } catch { view = undefined }
+      const handle = port.openView(offer.view.token,'pip',()=>refresh())
+      if (handle) view = {user:offer.user,handle}
+    } catch { /* The host may have withdrawn spectator access. */ }
+  }
+  // Read on paint. A revoked view sends one final invalidation without data.
+  function feed() {
+    const lines = view?.handle.read()?.lines
+    return lines ? {user:view.user,line:lines[0]} : null
   }
   const numbers = (value,n)=>{ const out = value.split(' ').map(Number); return out.length===n && out.every(Number.isInteger) ? out : null }
   if (port) {
@@ -205,7 +207,7 @@ export default function soundings(ui,{seed}={}) {
       refresh()
     })
     port.subscribe(topics.feed,e=>{
-      if (!e.view) return
+      if (!e.view?.modes.includes('pip')) return
       offers = {user:e.user,view:e.view}
       if (app.g?.phase==='dead') { listenIn(offers); refresh() }
     })
@@ -318,12 +320,12 @@ export default function soundings(ui,{seed}={}) {
         {app.screen!=='dive' && <Title {...timing} classic={app.classic} save={app.save} port={port} items={items} />}
         {app.screen==='dive' && <Dive g={g} ctx={ctx} app={app} act={act} modal={modal} />}
       </Column>
-      {app.screen==='help' && <Help {...timing} still={app.turns} done={()=>{ app.screen = 'title' }} />}
+      {app.screen==='help' && <Help cols={cols} rows={rows} turns={app.turns} pointer={pointer} drag={app.drag} done={()=>{ app.screen = 'title' }} />}
       {app.screen==='dive' && g.phase==='tape' && <Tape key={g.tape} log={g.tape} {...timing} done={go(g.resume)} />}
       {app.screen==='dive' && g.phase==='bell' && <Bell g={g} {...timing} up={go(g.surface)} down={kind=>go(()=>g.descend(kind))()} stay={go(g.resume)} />}
       {app.screen==='dive' && g.phase==='merrow' && <Merrow g={g} {...timing} finish={answer=>go(()=>g.finish(answer))()} />}
-      {app.screen==='dive' && ['dead','surfaced','answered','left'].includes(g.phase) && <End g={g} {...timing} record={app.record} feed={app.feed}
-        again={go(()=>start(app.random))} home={go(()=>{ app.screen = 'title'; app.g = null; port?.leave() })} />}
+      {app.screen==='dive' && ['dead','surfaced','answered','left'].includes(g.phase) && <End g={g} {...timing} record={app.record} feed={feed()}
+        again={go(()=>start(app.random))} home={go(()=>{ listenIn(null); app.screen = 'title'; app.g = null; port?.leave() })} />}
       <Sounds g={g} channels={channels} wanted={available && app.sound && !channels?.muted} />
     </LocaleProvider></AudioProvider>
   }
@@ -331,12 +333,12 @@ export default function soundings(ui,{seed}={}) {
   services.probe?.(app)
 
   return runView(ui,render,{
-    pointer:caps?.pointer ?? true, theme, tickMs:80, motion:{fps:12,...(services.still && {mode:'reduced'})},
+    pointer, theme, tickMs:80, motion:{fps:12,...(services.still && {mode:'reduced'})},
     async onKey(event,ctx) {
       const {key} = event, name = key.name==='char' ? key.ch.toLowerCase() : key.name
       if (app.screen==='dive') return name==='escape' || name==='q' ? act.quit() : act.key(event)
       if (name==='l') setLocale(app.locale.locale==='es' ? 'en' : 'es')
       if ((name==='q' || name==='escape') && !services.page) ctx.exit()
     },
-  }).finally(()=>{ view?.close(); line?.close() })
+  }).finally(()=>{ listenIn(null); line?.close() })
 }

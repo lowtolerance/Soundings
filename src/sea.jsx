@@ -26,7 +26,7 @@ export function camera(g,w,h) {
 
 const grit = Float32Array.from({length:W*H},random(4242))
 const fade = [0,1,.72,.45,.25], base = [0,3.2,2,1,.4]
-function paintSea(g,{art,sound,beam},w,h,aim) {
+function paintSea(g,{art,sound,beam},w,h,aim,still) {
   const cam = camera(g,w,h), {solid,depth} = g.map
   const plot = (x,y,c)=>art.plot(x-cam.x,y-cam.y,c)
   for (let vy=0;vy<h*2;vy++) for (let vx=0;vx<w;vx++) {
@@ -81,6 +81,8 @@ function paintSea(g,{art,sound,beam},w,h,aim) {
     beam.frame.set(col,row,'█',LAMP,LAMP,0)
   }
 
+  // The simulation and the sonar continue. Only decorative pulses stand still.
+  const motion = still ? 0 : g.time
   for (const t of g.things) {
     const age = t.seen ? g.time-t.seen.at : 99, fixed = ['tape','cell','bell','merrow','wreck'].includes(t.kind) || (t.kind==='mimic' && t.state==='wait')
     let b = t.seen ? Math.max(fixed ? .42 : 0,1-age/3.4)*Math.max(.7,t.seen.power) : 0
@@ -92,9 +94,9 @@ function paintSea(g,{art,sound,beam},w,h,aim) {
       continue
     }
     if (b<=.05) continue
-    if (t.kind==='eel') eel(plot,at.x,at.y,t.dir ?? 1,g.time,b)
-    else if (t.kind==='warden') warden(plot,at.x,at.y,t.dir ?? 1,g.time,b)
-    else sprite(plot,sprites[t.kind==='mimic' ? 'tape' : t.kind],at.x,at.y,b*(fixed ? .8+.2*Math.sin(g.time*3) : 1))
+    if (t.kind==='eel') eel(plot,at.x,at.y,t.dir ?? 1,motion,b)
+    else if (t.kind==='warden') warden(plot,at.x,at.y,t.dir ?? 1,motion,b)
+    else sprite(plot,sprites[t.kind==='mimic' ? 'tape' : t.kind],at.x,at.y,b*(fixed ? .8+.2*Math.sin(motion*3) : 1))
     if (t.kind==='bell' || t.kind==='merrow') glow(at.x,at.y,11,RGB(40,200,130),b*.6)
     if (t.kind==='tape' || t.kind==='mimic') glow(at.x,at.y,5,RGB(255,170,50),b*.5)
   }
@@ -102,12 +104,13 @@ function paintSea(g,{art,sound,beam},w,h,aim) {
     const b = 1-(g.time-o.lit)/4
     if (b>0) { sprite(plot,sprites.other,o.x,o.y,b); glow(o.x,o.y,8,RGB(255,130,50),b*.6) }
   }
-  if (g.course && Math.floor(g.time*4)%2) for (const [i,j] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])
+  if (g.course && (still || Math.floor(g.time*4)%2)) for (const [i,j] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])
     plot(Math.round(g.course.x)+i,Math.round(g.course.y)+j,AMBER+3)
   if (aim) for (let k=2;k<9;k++) plot(Math.round(g.x+aim.x*k/8),Math.round(g.y+aim.y*k/8),AMBER+6)
   if (g.phase!=='dead') {
-    sprite(plot,sprites.boat,g.x,g.y,g.safe>g.time && Math.floor(g.time*10)%2 ? .35 : 1,g.face<0)
-    if (g.noise>9 && g.time%.2<.1) plot(Math.round(g.x)-g.face*4,Math.round(g.y),HULL+4)
+    const protectedHull = still ? .75 : Math.floor(g.time*10)%2 ? .35 : 1
+    sprite(plot,sprites.boat,g.x,g.y,g.safe>g.time ? protectedHull : 1,g.face<0)
+    if (g.noise>9 && (still || g.time%.2<.1)) plot(Math.round(g.x)-g.face*4,Math.round(g.y),HULL+4)
     if (!g.lamp) glow(g.x,g.y,7,RGB(60,120,140),.4)
   }
 }
@@ -115,12 +118,12 @@ function paintSea(g,{art,sound,beam},w,h,aim) {
 // Dialogs dim the water through its palette. A translucent Layer would mix
 // each block with the invisible ink of the blank cell beneath it, and gray.
 /** The water. Four composited surfaces over one distance field. */
-export function Sea({g,classic,dim=false,beat=0,aim,describe,onPointer,onDrag,onKey}) {
+export function Sea({g,classic,dim=false,still=false,beat=0,aim,describe,onPointer,onDrag,onKey}) {
   const {cols:w,rows:h} = useContainerSize()
   const layers = useMemo(()=>w>1 && h>1 ? buffers(w,h) : null,[w,h])
   const colors = useMemo(()=>palette(g.level,classic,dim),[g.level,classic,dim])
   if (!layers) return null
-  paintSea(g,layers,w,h,aim)
+  paintSea(g,layers,w,h,aim,still)
   const {art,sound,beam,edge} = layers
   return <Layer w={w} h={h} bg={0}>
     <Surface id="sea" frame={art.frame} palette={colors} focusable autoFocus
