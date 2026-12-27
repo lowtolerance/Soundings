@@ -28,6 +28,7 @@
     "@lowtolerance/taf-audio": "file:vendor/lowtolerance-taf-audio-0.3.0-dev.1.tgz"
   },
   "files": [
+    "LICENSE",
     "AGENTS.md",
     "taf.json",
     "src",
@@ -43,5 +44,6 @@
     "typescript": "5.9.3",
     "ws": "^8.23.4"
   },
-  "description": "A sonar stealth game built on TAF 1.5"
+  "description": "A sonar stealth game built on TAF 1.5",
+  "license": "MIT"
 }

@@ -45,3 +45,7 @@ Not used: application intents, signed packages and fullscreen bitmaps. None of t
 `src/trench.js` and `src/game.js` have no TAF imports. Sound is a distance field through open water, and the same field draws the ring, lights the rock and gives creatures a slope to swim down.
 
 `serve.mjs` hands out boat names. It has no login and listens on loopback. A board should pass its signed-in caller instead.
+
+## License
+
+[MIT](LICENSE)
