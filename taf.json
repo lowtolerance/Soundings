@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "lowtolerance.soundings",
+  "label": "Soundings",
+  "entry": "soundings",
+  "version": "0.1.0",
+  "taf": "^1.4.0",
+  "actions": [
+    "dive",
+    "ping"
+  ]
+}

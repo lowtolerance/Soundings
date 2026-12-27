@@ -1,0 +1,47 @@
+{
+  "name": "soundings",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "taf dev src/app.jsx --audio --reader",
+    "start": "taf start src/app.jsx",
+    "studio": "taf studio .",
+    "dev:hot": "taf dev src/app.jsx --hot",
+    "build": "taf build",
+    "test": "taf test",
+    "capture": "taf capture",
+    "api": "taf api",
+    "qualify": "taf qualify --target 1.4.0",
+    "validate": "taf validate --target 1.4.0",
+    "package": "taf package --target 1.4.0",
+    "packages": "taf packages",
+    "registry": "taf registry",
+    "serve": "node serve.mjs",
+    "web": "node web/build.mjs"
+  },
+  "dependencies": {
+    "@lowtolerance/taf": "file:vendor/lowtolerance-taf-1.5.0-dev.1.tgz",
+    "@lowtolerance/taf-audio": "file:vendor/lowtolerance-taf-audio-0.3.0-dev.1.tgz"
+  },
+  "files": [
+    "AGENTS.md",
+    "taf.json",
+    "src",
+    "dist",
+    "tsconfig.json",
+    "vendor"
+  ],
+  "devDependencies": {
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "string_decoder": "^1.4.0",
+    "typescript": "5.9.3",
+    "ws": "^8.23.4"
+  },
+  "description": "A sonar stealth game built on TAF 1.5"
+}
