@@ -22,7 +22,7 @@ jobs:
       - run: npm test
       - run: npm run web
       - name: Keep the offline preview for review
-        if: runner.os == 'Linux' && matrix.node == 24 && github.event_name == 'push'
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: soundings-offline
