@@ -141,3 +141,15 @@ test('two Telnet callers hear each other',{timeout:20000},async()=>{
     a.socket.destroy(); b.socket.destroy()
   } finally { await host.close() }
 })
+
+test('W10.9 silent keyboard-only dive keeps plain mode and omits unavailable sound',async()=>{
+  let state
+  const services={probe:a=>{state=a}}
+  const menu=await captureApp(app,{profile:'ansi',mouse:false,reducedMotion:true,services})
+  assert.equal(state.classic,true)
+  assert.equal(state.drag,false)
+  assert.equal(state.still,true)
+  assert.doesNotMatch(menu.text,/Sound:/)
+  await captureApp(app,{profile:'modern',plain:true,services,steps:[{key:'enter'}]})
+  assert.equal(state.turns,true)
+})

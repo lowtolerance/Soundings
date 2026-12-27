@@ -21,14 +21,14 @@ const moves = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0],w:[0,-1],s:[0,1],a:[
 export const today = (date=new Date())=>date.getUTCFullYear()*10000+(date.getUTCMonth()+1)*100+date.getUTCDate()
 
 // Plays whatever the last steps produced, after the frame that shows it.
-function Sounds({g,wanted}) {
+function Sounds({g,wanted,channels}) {
   const audio = useAudio(), heart = useRef(0)
-  const music = useCue('deep',{channel:'music',state:wanted ? 'playing' : 'stopped'})
-  useCue('drone',{channel:'ambience',state:wanted ? 'playing' : 'stopped'})
-  const chase = useCue('hunt',{channel:'music',state:wanted && g?.phase==='dive' && g.dread>.12 ? 'playing' : 'stopped'})
+  const music = useCue('deep',{channel:'music',state:wanted && channels?.music !== false ? 'playing' : 'stopped'})
+  useCue('drone',{channel:'ambience',state:wanted && channels?.ambience !== false ? 'playing' : 'stopped'})
+  const chase = useCue('hunt',{channel:'music',state:wanted && channels?.music !== false && g?.phase==='dive' && g.dread>.12 ? 'playing' : 'stopped'})
   useEffect(()=>{
     if (!g) return
-    for (const e of g.events) if (e.type==='sound') audio.play(e.id,{gain:e.gain,pan:e.pan})
+    for (const e of g.events) if (wanted && channels?.effects!==false && !channels?.blocked && e.type==='sound') audio.play(e.id,{gain:e.gain,pan:e.pan})
     g.events = g.events.filter(e=>e.type!=='sound')
     music?.adjust?.({gain:1-.7*g.dread})
     chase?.adjust?.({gain:.35+.65*g.dread})
@@ -109,7 +109,7 @@ function Dive({g,ctx,app,act,modal}) {
         <Container grow={1}>
           <Timeline spec={wipe} revision={g.revision}>
             <Sea g={g} classic={app.classic} dim={modal} beat={beat} aim={aim}
-              describe={()=>describe(g,locale)} onPointer={act.pointer} onDrag={act.drag} onKey={act.key} />
+              describe={()=>describe(g,locale)} onPointer={act.pointer} onDrag={app.drag ? act.drag : undefined} onKey={act.key} />
           </Timeline>
         </Container>
         <Column w={0} hidden responsive={{side:{w:30,hidden:false}}}><Side g={g} /></Column>
@@ -138,9 +138,11 @@ function describe(g,{text}) {
 /** @param {any} ui */
 export default function soundings(ui,{seed}={}) {
   const services = ui.services ?? {}, port = services.interop, store = services.data
+  const caps = ui.capabilities
+  const plain = !!caps?.plain || services.plain===true
   const roll = services.random ?? Math.random
   const app = {
-    screen:'title', g:null, turns:services.plain===true, paused:false, still:false, classic:false, locale:null,
+    screen:'title', g:null, turns:plain, drag:caps?.drag ?? true, paused:false, still:false, classic:false, locale:null,
     last:null, since:0, phase:'', record:false, feed:null, sound:true, random:false,
     save:{best:0,dives:0,tapes:[],...(store?.read().data ?? {})},
   }
@@ -285,7 +287,9 @@ export default function soundings(ui,{seed}={}) {
     refresh = ctx.invalidate
     app.ctx = ctx
     app.clock = clock
-    app.classic = ctx.encoding==='cp437'
+    app.classic = ctx.encoding==='cp437' || caps?.color===16
+    const channels = ui.capabilities?.audio
+    const available = !plain && !!services.audio && (channels?.supported ?? true)
     app.still = motion.mode!=='full'
     const elapsed = app.last===null ? 0 : clock-app.last
     if (app.turns || app.screen!=='dive' || app.paused || elapsed>=STEP_MS) {
@@ -300,8 +304,8 @@ export default function soundings(ui,{seed}={}) {
       {id:'daily',label:text('menu.daily'),act:()=>start(false)},
       {id:'random',label:text('menu.random'),act:()=>start(true)},
       {id:'howto',label:text('menu.help'),act:()=>{ app.screen = 'help' }},
-      {id:'still',label:text('menu.still',{state:text(app.turns ? 'on' : 'off')}),act:()=>{ app.turns = !app.turns }},
-      {id:'sound',label:text('menu.sound',{state:text(app.sound ? 'on' : 'off')}),act:()=>{ app.sound = !app.sound; services.audio?.mute(!app.sound) }},
+      {id:'still',label:text('menu.still',{state:text(app.turns ? 'on' : 'off')}),act:()=>{ app.turns = plain || !app.turns }},
+      ...(available ? [{id:'sound',label:text('menu.sound',{state:text(app.sound ? 'on' : 'off')}),act:()=>{ app.sound = !app.sound; services.audio?.mute(!app.sound) }}] : []),
       {id:'language',label:text('menu.language'),act:()=>setLocale(app.locale.locale==='es' ? 'en' : 'es')},
       ...(services.page ? [] : [{id:'leavegame',label:text('menu.quit'),act:()=>exit()}]),
     ]
@@ -320,14 +324,14 @@ export default function soundings(ui,{seed}={}) {
       {app.screen==='dive' && g.phase==='merrow' && <Merrow g={g} {...timing} finish={answer=>go(()=>g.finish(answer))()} />}
       {app.screen==='dive' && ['dead','surfaced','answered','left'].includes(g.phase) && <End g={g} {...timing} record={app.record} feed={app.feed}
         again={go(()=>start(app.random))} home={go(()=>{ app.screen = 'title'; app.g = null; port?.leave() })} />}
-      <Sounds g={g} wanted={app.sound} />
+      <Sounds g={g} channels={channels} wanted={available && app.sound && !channels?.muted} />
     </LocaleProvider></AudioProvider>
   }
 
   services.probe?.(app)
 
   return runView(ui,render,{
-    pointer:true, theme, tickMs:80, motion:{fps:12,...(services.still && {mode:'reduced'})},
+    pointer:caps?.pointer ?? true, theme, tickMs:80, motion:{fps:12,...(services.still && {mode:'reduced'})},
     async onKey(event,ctx) {
       const {key} = event, name = key.name==='char' ? key.ch.toLowerCase() : key.name
       if (app.screen==='dive') return name==='escape' || name==='q' ? act.quit() : act.key(event)

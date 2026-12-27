@@ -24,7 +24,7 @@
     "web": "node web/build.mjs"
   },
   "dependencies": {
-    "@lowtolerance/taf": "file:vendor/lowtolerance-taf-1.5.0-dev.1.tgz",
+    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#c4e792e0b458e4723933d3a14c95fb1f2280ba09",
     "@lowtolerance/taf-audio": "file:vendor/lowtolerance-taf-audio-0.3.0-dev.1.tgz"
   },
   "files": [
@@ -44,6 +44,6 @@
     "typescript": "5.9.3",
     "ws": "^8.23.4"
   },
-  "description": "A sonar stealth game built on TAF 1.5",
+  "description": "A sonar stealth game for TAF 1.6",
   "license": "MIT"
 }
