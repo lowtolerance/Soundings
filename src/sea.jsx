@@ -125,7 +125,7 @@ export function Sea({g,classic,dim=false,beat=0,aim,describe,onPointer,onDrag,on
   return <Layer w={w} h={h} bg={0}>
     <Surface id="sea" frame={art.frame} palette={colors} focusable autoFocus
       w={w} h={h} accessibleLabel="Sea" describe={describe}
-      onPointer={e=>onPointer(e,camera(g,w,h))} onDrag={e=>onDrag(e,camera(g,w,h))} onKey={onKey} />
+      onPointer={e=>onPointer(e,camera(g,w,h))} onDrag={onDrag ? e=>onDrag(e,camera(g,w,h)) : undefined} onKey={onKey} />
     <Surface zIndex={1} frame={beam.frame} mask={beam.mask} blend="screen" opacity={dim ? .4 : 1} pointerEvents="none" decorative />
     <Surface zIndex={2} frame={sound.frame} mask={sound.mask} blend="add" opacity={dim ? .4 : 1} pointerEvents="none" decorative />
     {g.dread>.03 && !dim && <Surface zIndex={3} frame={edge.frame} mask={edge.mask} blend="screen"

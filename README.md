@@ -1,6 +1,6 @@
 # Soundings
 
-A sonar stealth game for TAF 1.5 (built against `1.5.0-dev.1`, `integration/taf-1.5-dev` at 1ded915). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
+A sonar stealth game for the TAF 1.6 development line (SDK commit `c4e792e`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
 
 ```sh
 npm ci
@@ -49,3 +49,11 @@ Not used: application intents, signed packages and fullscreen bitmaps. None of t
 ## License
 
 [MIT](LICENSE)
+
+## Client negotiation
+
+Run `npm start -- --detect` or `npm run serve -- 2323 --detect` to opt in.
+Default connections remain passive. Keyboard steering and buoy controls work
+without a pointer. Plain sessions keep turn mode. The sound control requires
+an available service. Use `npm run web` after building to refresh the static page.
+The SDK pin is a Git revision because the SDK package version still says 1.5.0-dev.1.

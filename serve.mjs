@@ -3,6 +3,7 @@
 import {createServer} from 'node:net'
 import {DatabaseSync} from 'node:sqlite'
 import {runApp} from '@lowtolerance/taf/runtime'
+import {detectClient} from '@lowtolerance/taf/term/client'
 import {TerminalSession} from '@lowtolerance/taf/session'
 import {createHub} from '@lowtolerance/taf/interop'
 import {createInvocation} from '@lowtolerance/taf/host'
@@ -15,21 +16,25 @@ const all = Object.values(topics)
 
 /** Start the host. Returns {port, close}. Identities here are only boat names;
  * a real board passes the signed-in caller instead. */
-export function serve({port=2323,host='127.0.0.1',file='soundings.db',locale}={}) {
+export function serve({detect=false,port=2323,host='127.0.0.1',file='soundings.db',locale}={}) {
   const hub = createHub({canSee:()=>true,canView:()=>true})
   const db = new DatabaseSync(file), data = createSettings({adapter:sqliteSettings(db)})
   const free = [...boats], sessions = new Set()
   const server = createServer(socket=>telnetTransport(socket,{allowPlaintext:true},async wire=>{
     const user = free.shift()
     if (!user) return wire.close()
-    const session = new TerminalSession(wire)
-    sessions.add(session)
-    const visit = createInvocation({tenant:'local',user,app:'soundings',generation:1,signal:session.signal},{
+    sessions.add(wire)
+    let session,visit
+    try {
+      if (detect===true) await detectClient(wire,{allow:{mouse:true}})
+      session = new TerminalSession(wire)
+      visit = createInvocation({tenant:'local',user,app:'soundings',generation:1,signal:session.signal},{
       data, interop:{hub,grants:['presence','watch','share','spectate'],publish:all,subscribe:all},
     })
-    try { await runApp(session,soundings,{...visit.services,locale}) }
-    catch (error) { if (!session.closed) console.error(user+':',error.message) }
-    finally { visit.dispose(); session.close(); wire.close(); sessions.delete(session); free.push(user) }
+      await runApp(session,soundings,{...visit.services,locale})
+    }
+    catch (error) { if (!wire.closed) console.error(user+':',error.message) }
+    finally { visit?.dispose(); session?.close(); wire.close(); sessions.delete(wire); free.push(user) }
   }))
   return new Promise((done,fail)=>{
     server.once('error',fail)
@@ -40,6 +45,6 @@ export function serve({port=2323,host='127.0.0.1',file='soundings.db',locale}={}
   })
 }
 if (import.meta.main ?? process.argv[1]?.endsWith('serve.mjs')) {
-  const {port} = await serve({port:Number(process.argv[2]??2323)})
+  const {port} = await serve({port:Number(process.argv.slice(2).find(s=>s!=='--detect')??2323),detect:process.argv.includes('--detect')})
   console.log('Soundings: telnet 127.0.0.1 '+port+'  (CP437 or UTF-8, 80x25 or larger)')
 }
