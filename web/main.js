@@ -135,8 +135,10 @@ const session = new TerminalSession(wire,{mouse:true,onSemantics(items) {
   const sea = items.some(i=>i.role==='surface' && i.label!=='' && i.focused), es = items.some(i=>i.language==='es')
   const words = es ? ['Ping','Elegir','Foco','Boya'] : ['Ping','Select','Lamp','Buoy']
   if ($('ping').textContent!==words[sea ? 0 : 1]) $('ping').textContent = words[sea ? 0 : 1]
-  const logging = items.some(i=>i.id==='resume')
-  $('log').textContent = logging ? (es ? 'Continuar' : 'Resume') : (es ? 'Bitácora / pausa' : 'Log / pause')
+  const resume = es ? 'Continuar' : 'Resume'
+  const logging = items.some(i=>i.role==='button' && i.label===resume)
+  const logLabel = logging ? resume : (es ? 'Bitácora / pausa' : 'Log / pause')
+  if ($('log').textContent!==logLabel) $('log').textContent = logLabel
   $('lamp').textContent = words[2]; $('buoy').textContent = words[3]
   if ($('reading').textContent!==text) $('reading').textContent = text
   if (announcement) $('live').textContent = announcement
