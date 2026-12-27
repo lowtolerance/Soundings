@@ -17,6 +17,7 @@ const ink = (c,other)=>c<0 ? other : c<16 ? base16[c] : c<256 ? '#888' : '#'+(c&
 let frame, painted, queued = false, cw = 9, ch = 18, dpr = 1
 const wire = Object.assign(new EventEmitter(),{
   cells:true, cols:80, rows:25, closed:false,
+  reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
   // One frame in flight. The session keeps only the newest while we paint.
   write(next) { frame = next; if (!queued) { queued = true; requestAnimationFrame(paint) } return false },
   close() { this.closed = true; this.emit('close') },
@@ -153,6 +154,6 @@ document.fonts?.load('500 16px "IBM Plex Mono"').then(()=>{ painted = undefined;
 canvas.focus({preventScroll:true})
 runApp(session,soundings,{
   page:true, probe:globalThis.__probe, audio:audio?.service, away:()=>document.hidden,
-  still:matchMedia('(prefers-reduced-motion: reduce)').matches, locale:navigator.language,
+  locale:navigator.language,
   data:createSettings({adapter}).open({tenant:'page',app:'soundings',user:'diver',kind:'data'}),
 }).catch(error=>{ $('live').textContent = 'Soundings stopped: '+error.message; console.error(error) })

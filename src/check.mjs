@@ -181,3 +181,85 @@ test('W10.9 Telnet preserves Enter during negotiation and keeps CTerm keyboard-o
     await host.close()
   }
 })
+
+test('help fits 36x14 and distinguishes available gestures, turns and reduced motion',async()=>{
+  const steps = [{key:'down'},{key:'down'},{key:'enter'}]
+  const help = options=>captureApp(app,{cols:36,rows:14,reducedMotion:true,steps,...options})
+  const keyboard = await help({profile:'ansi',mouse:false})
+  assert.match(keyboard.text,/WASD/)
+  assert.doesNotMatch(keyboard.text,/Click|Drag|Period waits/)
+  const plain = await help({profile:'modern',plain:true})
+  assert.match(plain.text,/Period waits/)
+  assert.doesNotMatch(plain.text,/Click|Drag/)
+  const page = await help({profile:'web',services:{locale:'es'},
+    steps:[...steps.slice(0,2),{key:'down'},{key:'enter'},{key:'up'},{key:'enter'}]})
+  for (const phrase of ['Pulsa','Arrastra','punto espera','Entendido']) assert.ok(page.text.includes(phrase))
+})
+
+test('reduced motion steadies the boat and course without freezing time',async()=>{
+  async function frame(ticks) {
+    let state
+    const services = {probe:a=>{state=a},away() {
+      const g = state.g
+      g.step = ()=>{ g.time += .05 }
+      g.safe = 3
+      g.course = {x:g.x+9,y:g.y}
+      return false
+    }}
+    const shot = await captureApp(app,{profile:'web',reducedMotion:true,services,steps:[{key:'enter'},...wait(ticks)]})
+    assert.equal(state.turns,false)
+    assert.equal(state.still,true)
+    return {time:state.g.time,frame:shot.frame}
+  }
+  const early = await frame(2), later = await frame(4)
+  assert.ok(later.time>early.time)
+  assert.deepEqual(later.frame,early.frame)
+})
+
+test('a withdrawn spectator view removes the last boat and its reading',async()=>{
+  const watch = async revoke=>{
+    let reads = 0, closed = false
+    const interop = {
+      watch:()=>()=>{}, snapshot:()=>[], enter(){},
+      subscribe(topic,deliver) {
+        if (topic===topics.feed) deliver({user:'Pike',view:{token:'synthetic',modes:['pip']}})
+      },
+      openView(token,mode) {
+        assert.equal(token,'synthetic')
+        assert.equal(mode,'pip')
+        return {read(){ if (++reads===1 || !revoke) return {lines:['Test depth']} },close(){ closed = true }}
+      },
+    }
+    const services = {interop,probe(a) {
+      a.screen = 'dive'
+      a.g = Object.assign(createGame({seed:1911}),{phase:'dead',cause:'wall'})
+    }}
+    const shot = await captureApp(app,{profile:'web',reducedMotion:true,services,steps:wait(4)})
+    assert.ok(reads>1 && closed)
+    return shot.text
+  }
+  assert.match(await watch(false),/Listening to Pike/)
+  assert.doesNotMatch(await watch(true),/Pike|Test depth/)
+})
+
+test('plain Telnet skips probes, accepts a budget and stays keyboard-only',{timeout:15000},async()=>{
+  assert.throws(()=>serve({file:':memory:',linkBytesPerSecond:0}),/linkBytesPerSecond/)
+  const host = await serve({port:0,file:':memory:',detect:true,plain:true,reducedMotion:true,linkBytesPerSecond:4800})
+  const socket = createConnection(host.port,'127.0.0.1')
+  const timer = setTimeout(()=>socket.destroy(),10000)
+  try {
+    let wire = '', entered = false
+    socket.write(Buffer.from([255,252,31,255,252,24]))
+    for await (const chunk of socket) {
+      wire += chunk.toString('latin1')
+      if (!entered && wire.includes('Still water: on')) { entered = true; socket.write('\r') }
+      if (wire.includes('Hull 5')) break
+    }
+    assert.match(wire,/Hull 5/)
+    assert.doesNotMatch(wire,/\x1b|Sound:/)
+  } finally {
+    clearTimeout(timer)
+    socket.destroy()
+    await host.close()
+  }
+})

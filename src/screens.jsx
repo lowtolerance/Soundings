@@ -133,10 +133,11 @@ export function Merrow({g,ms,since,still,cols,rows,finish}) {
   </Dialog>
 }
 
-export function Help({cols,rows,still,done}) {
+export function Help({cols,rows,turns,pointer,drag,done}) {
   const {text} = usePhrases(), w = Math.min(cols-2,68), inner = w-(w>40 && rows>16 ? 4 : 2)
-  let body = text('help')+(still ? '\n\n'+text('helpstill') : '')
-  if (linesOf(body,inner)+4>rows) body = body.replaceAll('\n\n','\n')
+  const controls = [text('help.keys'),pointer && text('help.pointer'),drag && text('help.drag'),turns && text('helpstill')].filter(Boolean).join(' ')
+  let body = [text('help.goal'),controls,text('help.sonar')].join('\n\n')
+  if (linesOf(body,inner)+4>rows) body = [text('help.brief'),controls].join('\n')
   return <Dialog id="help" title={text('help.title')} cols={cols} rows={rows} w={w} content={linesOf(body,inner)+2} onEscape={done}>
     <Column>
       <Text wrap="word" h={Math.min(linesOf(body,inner),rows-4)}>{body}</Text>
