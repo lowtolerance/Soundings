@@ -1,6 +1,6 @@
 # Soundings
 
-A sonar stealth game for the TAF 1.6 development line (SDK commit `19802a0`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
+A sonar stealth game for the TAF 1.6 development line (SDK commit `688c2c0`). The trench is black. A ping shows you the rock and tells everything it reaches where you are.
 
 ```sh
 npm ci
@@ -70,7 +70,7 @@ for adapting frame rate. The page reads the browser’s reduced motion setting
 on startup. Telnet’s `--reduced-motion` gives the same steady lights and
 markers while the dive and sonar continue in real time. The sound control requires
 an available service. Use `npm run web` after building to refresh the static page.
-The SDK pin is a Git revision because the SDK package version still says 1.5.0-dev.1.
+R1 uses an exact SDK revision and the matching TAF audio package.
 
 The SDK runs the game at the pinned 1.6 revision. The package commands
 retain the 1.4.0 compatibility target because this SDK's package validator
