@@ -24,7 +24,7 @@
     "web": "node web/build.mjs"
   },
   "dependencies": {
-    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#7456cd28d46040068339a1c4742c6f46ca35b485",
+    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#64352b6fe2551636f63497582ce93beeee6acf97",
     "@lowtolerance/taf-audio": "file:vendor/lowtolerance-taf-audio-0.3.0-dev.1.tgz"
   },
   "files": [
